@@ -284,3 +284,16 @@ html, body { background: linear-gradient(180deg, #e6ece6 0, var(--sand) 260px); 
 .fold[open] > summary::before { transform: rotate(90deg); }
 .chip { min-width: 44px; }
 .sound-panel input[type="range"] { min-height: 44px; }
+
+/* Liens avec les autres applis (liens.css) : couleurs de L’atelier des preuves (atelier-v6). */
+:root {
+  --lk-bg: var(--card); --lk-fg: var(--ink); --lk-muted: var(--soft);
+  --lk-line: #d9d2bf; --lk-card: #f6f1e4;
+  --lk-accent: var(--mossD); --lk-accent-bg: var(--mossD); --lk-on-accent: #fff;
+  --lk-hist: #8a4b12; --lk-logic: #2f6b3a; --lk-peda: #3c5a8a;
+}
+main > .lk-sec, main > .lk-const { background: var(--card); }
+.fiche .lk-fiche-status { margin-top: 2px; }
+.lk-st-ok { color: #2f6b3a; } .lk-st-lock { color: #7a4b16; } .lk-st-read { color: var(--soft); }
+.fiche-list { margin: 0 0 10px; padding-left: 20px; line-height: 1.5; } .fiche-list li { margin: 4px 0; }
+.fiche-ax li { padding: 8px 0; }

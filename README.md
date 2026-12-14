@@ -13,9 +13,23 @@ npm test        # tests node (moteur, 15 preuves, défi, explications, sauvegard
 npm run serve   # http://localhost:8893
 ```
 
-Publication : GitHub Pages par GitHub Actions (`.github/workflows/pages.yml`) à chaque push sur `main`, après les tests. Pour forcer une mise à jour des téléphones, change la version au même endroit dans `js/version.js`, `CACHE` de `sw.js` et les `?v=` de `index.html` (un test vérifie qu’elles sont égales). Version actuelle : `atelier-v5`.
+Publication : GitHub Pages par GitHub Actions (`.github/workflows/pages.yml`) à chaque push sur `main`, après les tests. Pour forcer une mise à jour des téléphones, change la version au même endroit dans `js/version.js`, `CACHE` de `sw.js` et les `?v=` de `index.html` (un test vérifie qu’elles sont égales). Version actuelle : `atelier-v6`.
 
 - Illustrations (jardin, plantes en 3 stades, intros, icônes) : bot Atelier assets, originales pour ce jeu (voir GAME.md, « Illustrations »).
 - Musique : MusicGen (`facebook/musicgen-small`, poids CC BY-NC 4.0), voir GAME.md, « Ressources et licences ».
 
 Voir [GAME.md](GAME.md) et [docs/PLAN.md](docs/PLAN.md).
+
+## Liens entre les 3 applis de Camille (atelier-v6)
+
+Les 3 applis (Atelier Logique, L’atelier des preuves, Logic Theorist · Camille) se répondent par 15 liens vérifiés, décrits dans `liens.json` (même fichier dans les 3 dépôts) :
+
+- chaque lien porte une étiquette (fait historique établi, même contenu logique ou rapprochement pédagogique) et sa source ;
+- un lien s’ouvre dans un tiroir du bas (glisser vers le bas pour fermer) avec la raison, la source et « Ouvrir dans … » ;
+- liens profonds `#/<vue>/<élément>` avec `?de=&retour=` : une puce « ← Retour à … » reste visible à l’arrivée ;
+- pied de page commun « Les 3 applis de Camille » ;
+- `liens.json`, `js/liens.js` et `liens.css` sont dans le cache du service worker (hors ligne, aucune requête externe).
+
+Tests : `node tests/liens.mjs` (tous les liens dans les deux sens, puce retour, sauvegarde intacte, glisser, clair/sombre) et `node tests/offline.mjs` (hors ligne). Ils utilisent `playwright-core` et `/usr/bin/google-chrome`, avec un serveur statique sur le dossier parent des 3 dépôts (racine `http://127.0.0.1:38791/` par défaut, ou en argument : `node tests/liens.mjs https://passcool17.github.io/`).
+
+Ajout sans changement de jeu : un lien vers un théorème ouvre une fiche en lecture seule ; un théorème pas encore prouvé ou verrouillé reste verrouillé et la sauvegarde atelier-preuves-v1 n’est jamais modifiée par un lien.

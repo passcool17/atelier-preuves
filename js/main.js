@@ -1,5 +1,5 @@
 // Interface de L'atelier des preuves.
-import { LEVELS, THEOREMS, CORE, byId } from './data.js';
+import { AXIOMS, LEVELS, THEOREMS, CORE, byId } from './data.js';
 import { METHODS } from './methods.js';
 import { show, vars, key, norm, V, subst, parse } from './logic.js';
 import { TUTORIAL, GUIDES, EXPLAIN, GLOSSARY, FLECHE, MACHINE_WHY, explainStep } from './explain.js';
@@ -10,6 +10,7 @@ import { enterScreen } from './nav.js';
 import { ICONS } from './icons.js';
 import { createAudio } from './audio.js';
 import { VERSION } from './version.js';
+import { initLiens, section, constellation, parseHash, noteRetour, placeRetour, highlight } from './liens.js';
 
 const app = document.getElementById('app');
 const storage = (() => {
@@ -22,7 +23,7 @@ const storage = (() => {
 let save = loadSave(storage);
 const ui = { screen: 'home', proof: null, method: null, tool: null, sigma: {}, msg: null, msgKind: '', hintText: null, last: null, resetArmed: false,
   did: null, info: null, open: {}, tuto: 0, tutoThen: null, guideStep: 0, guideThen: null, back: 'home',
-  mode: 'normal', pending: null, machTries: 0, soundOpen: false, fx: null, flow: 'core' };
+  mode: 'normal', pending: null, machTries: 0, soundOpen: false, fx: null, flow: 'core', fiche: null };
 const audio = createAudio(() => save.audio);
 const MODE_LABEL = { replay: 'Rejouer', defi: 'Défi' };
 
@@ -64,7 +65,7 @@ function header() {
 let shown = null;
 let shownSteps = 0;
 function render() {
-  const fn = { home, intro, proof, success, garden, credits, tuto, help }[ui.screen] || home;
+  const fn = { home, intro, proof, success, garden, credits, tuto, help, fiche }[ui.screen] || home;
   const enter = shown !== ui.screen;
   const steps = ui.screen === 'proof' && ui.proof ? ui.proof.steps.length : 0;
   const stepUp = !enter && steps > shownSteps;
@@ -88,6 +89,7 @@ function render() {
     const fb = app.querySelector('.feedback');
     if (fb && ui.msg) fb.scrollIntoView({ block: 'nearest' });
   }
+  liensAfterRender();
 }
 
 /** Bloc repliable ; garde son état ouvert/fermé entre deux affichages. */
@@ -397,6 +399,117 @@ function credits() {
     </section>`;
 }
 
+
+/* ---------- Liens avec les 2 autres applis de Camille (ajout atelier-v6) ----------
+ * Lien profond : #/<vue>/<élément>[?de=<appli>&retour=<élément>].
+ * Un théorème, un niveau ou une carte du tutoriel s'ouvre en « fiche à lire » : elle ne lance aucune preuve
+ * et n'écrit jamais dans la sauvegarde (jardin, notation, tutoriel vu…). */
+const thmAnchor = (t) => (t.niveau === 4 ? 'bonus/' : 'theoreme/') + t.id.slice(1);
+const reachedLevel = () => Math.max(1, ...THEOREMS.filter((t) => save.proven.includes(t.id)).map((t) => t.niveau), (nextTheorem(save) || { niveau: 3 }).niveau);
+const FICHE_ICON = {
+  ok: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  read: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>',
+};
+const status = (kind, text) => '<p class="lk-fiche-status lk-st-' + kind + '">' + FICHE_ICON[kind] + '<span>' + esc(text) + '</span></p>';
+const READ_ONLY = '<p class="small">Fiche à lire, ouverte par un lien : elle ne change rien à ton jardin.</p>';
+
+function fiche() {
+  const f = ui.fiche || {};
+  const back = '<button class="btn" data-action="home">Accueil</button>';
+  if (f.kind === 'theoreme') {
+    const t = byId(f.id);
+    const done = save.proven.includes(t.id);
+    const locked = t.niveau === 4 && !bonusUnlocked(save);
+    return '<section class="card fiche">'
+      + '<p class="kicker">' + (t.niveau === 4 ? 'Niveau bonus' : 'Niveau ' + t.niveau) + ' · ' + esc(LEVELS[t.niveau - 1].titre) + '</p>'
+      + '<h2>' + esc(t.id + ' · ' + t.nom) + '</h2>'
+      + (done ? status('ok', 'Déjà prouvé dans ton jardin') : locked ? status('lock', 'Le niveau bonus s’ouvre quand ton jardin a ses 12 plantes') : status('read', 'Pas encore prouvé : il viendra dans ton jardin'))
+      + '<p class="formula big">' + F(t.f) + '</p>'
+      + fold('fiche-fr', 'En français, ça veut dire…', exampleHtml(t.id), true)
+      + (EXPLAIN[t.id].fleche ? fold('fiche-fl', 'Bon à savoir : ' + esc(FLECHE.titre), flecheHtml(), t.id === '*2.02', 'fleche') : '')
+      + READ_ONLY + '</section>'
+      + '<div class="actions">' + (done ? '<button class="btn primary" data-action="replay" data-id="' + t.id + '">Rejouer cette preuve</button>' : '') + back + '</div>';
+  }
+  if (f.kind === 'niveau') {
+    const lv = LEVELS[f.n - 1];
+    const open = lv.bonus ? bonusUnlocked(save) : f.n <= reachedLevel();
+    const ms = lv.methods.map((k) => '<li><b>' + esc(METHODS[k].nom) + '</b> : ' + esc(METHODS[k].court) + '</li>').join('');
+    return '<section class="card fiche">'
+      + '<p class="kicker">' + (lv.bonus ? 'Niveau bonus' : 'Niveau ' + lv.n + ' sur 3') + '</p><h2>' + esc(lv.titre) + '</h2>'
+      + (open ? status('ok', 'Niveau déjà ouvert') : status('lock', 'Pas encore ouvert : continue ton jardin'))
+      + '<p class="analogie">' + esc(GUIDES[lv.n].analogie) + '</p>'
+      + '<h3>Les méthodes de ce niveau</h3><ul class="fiche-list">' + ms + '</ul>' + READ_ONLY + '</section>'
+      + '<div class="actions">' + (open ? '<button class="btn primary" data-action="guide" data-level="' + lv.n + '">Revoir l’explication pas à pas</button>' : '') + back + '</div>';
+  }
+  if (f.kind === 'tutoriel') {
+    const c = TUTORIAL[f.n - 1];
+    return '<section class="card fiche tuto">'
+      + '<p class="kicker">Comprendre · carte ' + f.n + ' / ' + TUTORIAL.length + '</p><h2>' + esc(c.titre) + '</h2>'
+      + '<p class="big-p">' + esc(c.texte) + '</p><p class="ex"><span class="exl">Exemple</span> ' + esc(c.ex) + '</p>' + READ_ONLY + '</section>'
+      + '<div class="actions">' + (save.seenTuto ? '<button class="btn primary" data-action="tuto-open">Revoir tout le tutoriel</button>' : '') + back + '</div>';
+  }
+  if (f.kind === 'axiomes') {
+    const rows = AXIOMS.map((a) => '<li><span class="lg-t"><b>' + esc(a.id + ' · ' + a.nom) + '</b><br><span class="f">' + F(a.f) + '</span></span></li>').join('');
+    return '<section class="card fiche">'
+      + '<p class="kicker">Les outils de départ</p><h2>Les 5 axiomes</h2>'
+      + '<p>Les 5 règles de départ, prises telles quelles dans les Principia. Chaque preuve du jardin part d’elles.</p>'
+      + '<ul class="legend fiche-ax">' + rows + '</ul>' + READ_ONLY + '</section>'
+      + '<div class="actions"><button class="btn primary" data-action="help">Comprendre : tutoriel et glossaire</button>' + back + '</div>';
+  }
+  return home();
+}
+
+let lkRouted = null;
+// Où on est, en ancres de liens.json (un écran peut avoir plusieurs ancres).
+function lkAnchors() {
+  switch (ui.screen) {
+    case 'home': return ['accueil'];
+    case 'credits': return ['credits'];
+    case 'help': return ['aide/glossaire'];
+    case 'tuto': return ui.tutoThen === 'help' ? ['tutoriel/' + (ui.tuto + 1)] : [];
+    case 'intro': return ui.guideThen === 'help' ? ['niveau/' + ui.level] : [];
+    case 'success': return ui.last ? [thmAnchor(ui.last.thm)] : [];
+    case 'fiche': return ui.fiche ? [ui.fiche.anchor] : [];
+    default: return [];
+  }
+}
+function liensAfterRender() {
+  // Sortie de l'écran ouvert par le lien : on nettoie l'adresse (un rechargement repart de l'accueil).
+  if (location.hash.startsWith('#/') && ui.screen !== lkRouted) history.replaceState(null, '', location.pathname + location.search);
+  const main = app.querySelector('main');
+  const anchors = lkAnchors();
+  let html = anchors.length ? section(anchors) : '';
+  if (ui.screen === 'home' || ui.screen === 'credits') html += constellation(anchors[0]);
+  if (html && main) main.insertAdjacentHTML('beforeend', html);
+  placeRetour();
+}
+
+function route() {
+  if (!location.hash.startsWith('#/')) return false;
+  noteRetour();
+  const [view, id] = parseHash().parts;
+  const thm = id && THEOREMS.find((t) => t.id === '*' + id && (view === 'bonus' ? t.niveau === 4 : t.niveau <= 3));
+  const n = Number(id);
+  ui.soundOpen = false;
+  ui.fiche = null;
+  if ((view === 'theoreme' || view === 'bonus') && thm) ui.fiche = { kind: 'theoreme', id: thm.id };
+  else if (view === 'niveau' && LEVELS[n - 1]) ui.fiche = { kind: 'niveau', n };
+  else if (view === 'tutoriel' && TUTORIAL[n - 1]) ui.fiche = { kind: 'tutoriel', n };
+  else if (view === 'aide' && id === 'axiomes') ui.fiche = { kind: 'axiomes' };
+  if (ui.fiche) {
+    ui.fiche.anchor = view + '/' + id;
+    ui.screen = 'fiche';
+  } else if (view === 'aide') {
+    ui.back = 'home';
+    ui.screen = 'help';
+  } else if (view === 'credits') ui.screen = 'credits';
+  else if (view === 'jardin') ui.screen = 'garden';
+  else ui.screen = 'home';
+  lkRouted = ui.screen;
+  return true;
+}
+
 function onAction(el) {
   const a = el.dataset.action;
   const pr = ui.proof;
@@ -643,8 +756,25 @@ app.addEventListener('touchend', (e) => {
   render();
 });
 
+initLiens({ app: 'ap', header: 'header.top' });
+route();
 render();
+if (location.hash.startsWith('#/') && ui.screen === 'help') highlight(app.querySelector('.glossary'));
+addEventListener('hashchange', () => {
+  if (route()) render();
+});
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Mise à jour : si la nouvelle version prend la main juste après l’ouverture, on recharge une fois
+  // (sinon le premier affichage peut rester sur l’ancienne version).
+  const t0 = performance.now();
+  if (navigator.serviceWorker.controller) {
+    let done = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (done || performance.now() - t0 > 15000) return;
+      done = true;
+      location.reload();
+    });
+  }
   navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }

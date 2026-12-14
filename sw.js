@@ -1,12 +1,14 @@
 /* Service worker versionné — change CACHE pour invalider l’ancien cache. */
-const CACHE = 'atelier-v5'; // garder égal à js/version.js et aux ?v= de index.html
+const CACHE = 'atelier-v6'; // garder égal à js/version.js et aux ?v= de index.html
 
 // Indispensable au premier affichage : mis en cache à l’installation.
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=atelier-v5',
-  './js/main.js?v=atelier-v5',
+  './style.css?v=atelier-v6',
+  './liens.css?v=atelier-v6',
+  './liens.json',
+  './js/main.js?v=atelier-v6',
   './js/logic.js',
   './js/methods.js',
   './js/data.js',
@@ -19,6 +21,7 @@ const ASSETS = [
   './js/icons.js',
   './js/nav.js',
   './js/version.js',
+  './js/liens.js',
   './assets/art/garden/fond.webp',
   './icon.svg',
   './icon-192.png',
@@ -86,11 +89,25 @@ const LATER = [
   './assets/audio/jardin.mp3',
 ];
 
+// Un .js/.css/.json vide (ex. déploiement GitHub Pages raté) n’est jamais mis en cache.
+const CODE = /\.(js|css|json)$/;
+async function isEmpty(url, r) {
+  if (!CODE.test(new URL(url, location.href).pathname)) return false;
+  if (r.headers.get('content-length') === '0') return true;
+  return (await r.clone().arrayBuffer()).byteLength === 0;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await Promise.all(ASSETS.map((url) => cache.add(url).catch(() => undefined)));
+      for (const url of ASSETS) {
+        const req = new Request(url, { cache: 'reload' });
+        const res = await fetch(req);
+        // Fichier de base absent ou vide : l’installation échoue, l’ancienne version reste en place.
+        if (!res.ok || (await isEmpty(req.url, res))) throw new Error('install : fichier absent ou vide ' + url);
+        await cache.put(req, res);
+      }
       await self.skipWaiting();
     })(),
   );
@@ -108,7 +125,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Seulement les anciens caches de ce jeu : les autres applis du site gardent les leurs.
+      .then((keys) => Promise.all(keys.filter((k) => /^atelier-v\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(fillLater),
   );
@@ -120,8 +138,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   event.respondWith(
     fetch(req)
-      .then((res) => {
-        if (res.ok) {
+      .then(async (res) => {
+        if (res.ok && !(await isEmpty(req.url, res))) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
