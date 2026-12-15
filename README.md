@@ -13,7 +13,7 @@ npm test        # tests node (moteur, 15 preuves, défi, explications, sauvegard
 npm run serve   # http://localhost:8893
 ```
 
-Publication : GitHub Pages par GitHub Actions (`.github/workflows/pages.yml`) à chaque push sur `main`, après les tests. Pour forcer une mise à jour des téléphones, change la version au même endroit dans `js/version.js`, `CACHE` de `sw.js` et les `?v=` de `index.html` (un test vérifie qu’elles sont égales). Version actuelle : `atelier-v6`.
+Publication : GitHub Pages par GitHub Actions (`.github/workflows/pages.yml`) à chaque push sur `main`, après les tests. Pour forcer une mise à jour des téléphones, change la version au même endroit dans `js/version.js`, `CACHE` de `sw.js` et les `?v=` de `index.html` (un test vérifie qu’elles sont égales). Version actuelle : `atelier-v7`.
 
 - Illustrations (jardin, plantes en 3 stades, intros, icônes) : bot Atelier assets, originales pour ce jeu (voir GAME.md, « Illustrations »).
 - Musique : MusicGen (`facebook/musicgen-small`, poids CC BY-NC 4.0), voir GAME.md, « Ressources et licences ».
@@ -30,6 +30,11 @@ Les 3 applis (Atelier Logique, L’atelier des preuves, Logic Theorist · Camill
 - pied de page commun « Les 3 applis de Camille » ;
 - `liens.json`, `js/liens.js` et `liens.css` sont dans le cache du service worker (hors ligne, aucune requête externe).
 
-Tests : `node tests/liens.mjs` (tous les liens dans les deux sens, puce retour, sauvegarde intacte, glisser, clair/sombre) et `node tests/offline.mjs` (hors ligne). Ils utilisent `playwright-core` et `/usr/bin/google-chrome`, avec un serveur statique sur le dossier parent des 3 dépôts (racine `http://127.0.0.1:38791/` par défaut, ou en argument : `node tests/liens.mjs https://passcool17.github.io/`).
+Tests : `node tests/liens.mjs` (tous les liens dans les deux sens, puce retour, sauvegarde intacte, glisser, clair/sombre) , `node tests/offline.mjs` (hors ligne) et `node tests/retour.mjs` (pastille de retour qui ne cache aucun contrôle, PL5 seulement après la preuve). Ils utilisent `playwright-core` et `/usr/bin/google-chrome`, avec un serveur statique sur le dossier parent des 3 dépôts (racine `http://127.0.0.1:38791/` par défaut, ou en argument : `node tests/liens.mjs https://passcool17.github.io/`).
 
 Ajout sans changement de jeu : un lien vers un théorème ouvre une fiche en lecture seule ; un théorème pas encore prouvé ou verrouillé reste verrouillé et la sauvegarde atelier-preuves-v1 n’est jamais modifiée par un lien.
+
+### Correctifs QA du 14 déc. 2026 (atelier-v7)
+
+- La pastille « ← Retour à … » est maintenant dans une bande collée sous la barre du haut, dans le flux de la page : elle pousse le contenu et ne se pose plus sur un bouton (vérifié en portrait 412x915 et en paysage 915x412, avec elementFromPoint sur tous les contrôles, par tests/retour.mjs). L’élément visé arrive juste sous la bande.
+- Le lien vers le même théorème dans Logic Theorist (PL5) reste caché tant que le théorème n’est pas prouvé (choix de Pascal, 14 déc. 2026) : il apparaît sur l’écran de réussite et sur la fiche d’un théorème prouvé.

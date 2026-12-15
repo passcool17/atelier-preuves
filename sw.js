@@ -1,14 +1,14 @@
 /* Service worker versionné — change CACHE pour invalider l’ancien cache. */
-const CACHE = 'atelier-v6'; // garder égal à js/version.js et aux ?v= de index.html
+const CACHE = 'atelier-v7'; // garder égal à js/version.js et aux ?v= de index.html
 
 // Indispensable au premier affichage : mis en cache à l’installation.
 const ASSETS = [
   './',
   './index.html',
-  './style.css?v=atelier-v6',
-  './liens.css?v=atelier-v6',
+  './style.css?v=atelier-v7',
+  './liens.css?v=atelier-v7',
   './liens.json',
-  './js/main.js?v=atelier-v6',
+  './js/main.js?v=atelier-v7',
   './js/logic.js',
   './js/methods.js',
   './js/data.js',

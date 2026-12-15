@@ -479,7 +479,10 @@ function liensAfterRender() {
   if (location.hash.startsWith('#/') && ui.screen !== lkRouted) history.replaceState(null, '', location.pathname + location.search);
   const main = app.querySelector('main');
   const anchors = lkAnchors();
-  let html = anchors.length ? section(anchors) : '';
+  // Lien PL5 (même théorème dans Logic Theorist) : caché tant que le théorème n’est pas prouvé (choix de Pascal, 14 déc. 2026).
+  const f = ui.screen === 'fiche' ? ui.fiche : null;
+  const skip = f && f.kind === 'theoreme' && !save.proven.includes(f.id) ? (l) => /^PL5-/.test(l.id) : null;
+  let html = anchors.length ? section(anchors, undefined, skip) : '';
   if (ui.screen === 'home' || ui.screen === 'credits') html += constellation(anchors[0]);
   if (html && main) main.insertAdjacentHTML('beforeend', html);
   placeRetour();
