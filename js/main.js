@@ -762,7 +762,7 @@ app.addEventListener('touchend', (e) => {
 initLiens({ app: 'ap', header: 'header.top' });
 route();
 render();
-if (location.hash.startsWith('#/') && ui.screen === 'help') highlight(app.querySelector('.glossary'));
+if (location.hash.startsWith('#/') && ui.screen === 'help') highlight(app.querySelector('.glossary')?.closest('details') || app.querySelector('.glossary')); // le titre « Glossaire » aussi
 addEventListener('hashchange', () => {
   if (route()) render();
 });

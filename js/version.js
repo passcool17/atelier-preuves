@@ -1,1 +1,1 @@
-export const VERSION = 'atelier-v7';
+export const VERSION = 'atelier-v8';
